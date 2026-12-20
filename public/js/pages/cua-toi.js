@@ -328,7 +328,21 @@ function tabMuaHang() {
           dong.soLuong = Math.max(1, dong.soLuong - 1);
           veGioHang();
         } }),
-          el('strong', { lop: 'so-luong-hien-tai so', vanBan: so(dong.soLuong) }),
+          el('input', {
+            lop: 'o-so-luong-gio-hang so',
+            kieu: 'number',
+            giaTri: dong.soLuong,
+            thuocTinh: { min: 1, max: Number(dong.sp.soLuong), step: 1, inputmode: 'numeric', 'aria-label': `Số lượng ${dong.sp.tenSP}` },
+            nghe: { change: (suKien) => {
+              const giaTri = Number(suKien.target.value);
+              if (!Number.isInteger(giaTri) || giaTri < 1) dong.soLuong = 1;
+              else if (giaTri > Number(dong.sp.soLuong)) {
+                dong.soLuong = Number(dong.sp.soLuong);
+                canhBao('Vượt quá tồn kho', `Hiện chỉ còn ${so(dong.sp.soLuong)} ${dong.sp.tenSP}.`);
+              } else dong.soLuong = giaTri;
+              veGioHang();
+            } },
+          }),
           nut({ nhan: '+', lop: 'nut-trong nut-nho', nghe: () => {
           if (dong.soLuong >= Number(dong.sp.soLuong)) {
             canhBao('Đã đạt số lượng tồn kho', `Hiện chỉ còn ${so(dong.sp.soLuong)} ${dong.sp.tenSP}.`);
@@ -365,13 +379,25 @@ function tabMuaHang() {
       giamPhieu = Math.min(giamPhieu, tong - giamDiem);
       moTaPhieu.textContent = `${phieu.tieuDe} · giảm ${tien(giamPhieu)}${phieu.ngayHetHan ? ` · hạn ${ngay(phieu.ngayHetHan)}` : ''}`;
     } else moTaPhieu.textContent = phieu ? 'Thêm sản phẩm vào giỏ để áp dụng phiếu.' : (soPhieuHetLuot ? `Có ${soPhieuHetLuot} phiếu đã hết lượt; hệ thống đã gửi thông báo cho bạn.` : 'Chọn phiếu giảm giá nếu bạn có.');
+    const tienHangTinhGiam = tong >= 200000 ? Math.floor(tong / 1000) * 1000 : tong;
+    const phanTramGiamHoaDon = tienHangTinhGiam >= 5000000 ? 10 : tienHangTinhGiam >= 4000000 ? 9 : tienHangTinhGiam >= 3000000 ? 8 : tienHangTinhGiam >= 2000000 ? 7 : tienHangTinhGiam >= 1000000 ? 6 : tienHangTinhGiam >= 200000 ? 5 : 0;
+    const mucGiamHoaDon = Math.min(tong, Math.round(tienHangTinhGiam * phanTramGiamHoaDon / 100));
     if (giamDiem > 0) vungGioHang.append(el('div', { lop: 'dong-tong' }, [
       el('span', { vanBan: 'Giảm điểm' }), el('span', { lop: 'so', vanBan: `− ${tien(giamDiem)}` }),
     ]));
     if (giamPhieu > 0) vungGioHang.append(el('div', { lop: 'dong-tong' }, [
       el('span', { vanBan: 'Giảm phiếu' }), el('span', { lop: 'so', vanBan: `− ${tien(giamPhieu)}` }),
     ]));
-    oTong.textContent = tien(Math.max(0, tong - giamDiem - giamPhieu));
+    const giamHoaDon = Math.min(mucGiamHoaDon, Math.max(0, tong - giamDiem - giamPhieu));
+    const tongTruocLamTron = Math.max(0, tong - giamDiem - giamPhieu - giamHoaDon);
+    const tienLamTron = tong >= 200000 ? tongTruocLamTron - Math.floor(tongTruocLamTron / 1000) * 1000 : 0;
+    if (giamHoaDon > 0) vungGioHang.append(el('div', { lop: 'dong-tong' }, [
+      el('span', { vanBan: 'Giảm theo giá trị hóa đơn' }), el('span', { lop: 'so', vanBan: `− ${tien(giamHoaDon)}` }),
+    ]));
+    if (tienLamTron > 0) vungGioHang.append(el('div', { lop: 'dong-tong' }, [
+      el('span', { vanBan: 'Làm tròn xuống' }), el('span', { lop: 'so', vanBan: `− ${tien(tienLamTron)}` }),
+    ]));
+    oTong.textContent = tien(tongTruocLamTron - tienLamTron);
     const soMon = [...gioHangMuaSam.values()].reduce((sum, dong) => sum + dong.soLuong, 0);
     nhanGioDock.textContent = soMon > 99 ? '99+' : String(soMon);
     nutGioDock.title = `Giỏ hàng · ${soMon} món · ${oTong.textContent}`;
@@ -976,6 +1002,18 @@ function tabDonHang(ctx) {
             ? el('div', { lop: 'dong-tong' }, [
                 el('span', { vanBan: `Phiếu ${don.maCodePhieu || 'giảm giá'}` }),
                 el('span', { lop: 'so', vanBan: `− ${tien(don.tienGiamPhieu)}` }),
+              ])
+            : null,
+          Number(don.tienGiamHoaDon) > 0
+            ? el('div', { lop: 'dong-tong' }, [
+                el('span', { vanBan: 'Giảm theo giá trị hóa đơn' }),
+                el('span', { lop: 'so', vanBan: `− ${tien(don.tienGiamHoaDon)}` }),
+              ])
+            : null,
+          Number(don.tienLamTron) > 0
+            ? el('div', { lop: 'dong-tong' }, [
+                el('span', { vanBan: 'Làm tròn xuống' }),
+                el('span', { lop: 'so', vanBan: `− ${tien(don.tienLamTron)}` }),
               ])
             : null,
           el('div', { lop: 'dong-tong tong-cuoi' }, [

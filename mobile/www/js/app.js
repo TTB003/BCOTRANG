@@ -40,15 +40,15 @@ import { manHinh as manNhaCungCap } from './pages/nhacungcap.js';
 import { manHinh as manNhanVien } from './pages/nhanvien.js';
 import { manHinh as manKhachHang } from './pages/khachhang.js';
 import { manHinh as manPhieuNhap } from './pages/phieunhap.js';
-import { manHinh as manDonHang } from './pages/donhang.js?v=20261108-4';
+import { manHinh as manDonHang } from './pages/donhang.js?v=20261215-4';
 import { manHinh as manDiem } from './pages/diem.js';
 import { manHinh as manKhuyenMai } from './pages/khuyenmai.js';
 import { manHinh as manPhieuGiamGia } from './pages/phieugiamgia.js';
 import { manHinh as manPhanHoi } from './pages/phanhoi.js';
 import { manHinh as manKhaoSat } from './pages/khaosat.js';
-import { manHinh as manBaoCao } from './pages/baocao.js';
+import { manHinh as manBaoCao } from './pages/baocao.js?v=20261215-4';
 import { manHinh as manQuanTri } from './pages/quan-tri.js';
-import { manHinh as manCuaToi } from './pages/cua-toi.js';
+import { manHinh as manCuaToi } from './pages/cua-toi.js?v=20261215-4';
 
 /** Toàn bộ màn hình của ứng dụng. */
 const CAC_MAN_HINH = [

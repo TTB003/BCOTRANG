@@ -7,10 +7,12 @@ const inventoryService = require('../models/inventory.model');
 const orderService = require('../models/order.model');
 const internalNotificationService = require('../models/internal-notification.model');
 const loyaltyService = require('../models/loyalty.model');
+const { assertCapability } = require('../core/auth');
 const { ok, created, toId, queryParams } = require('./helpers');
 
 /** Đăng ký các route bán hàng vào router. */
 function register(router) {
+  // Controller chỉ ánh xạ URL, quyền và request sang model nghiệp vụ tương ứng.
   router.get('/api/noi-bo/thong-bao/tom-tat', { capability: 'order.manage' }, ok((ctx) =>
     internalNotificationService.tomTat(ctx.user.maTK)
   ));
@@ -22,6 +24,8 @@ function register(router) {
   ));
 
   /* ------------------------- NHÓM 6: PHIEUNGUONHANG ----------------------- */
+  // Phiếu nhập: GET tra cứu, POST lập, PUT sửa, /duyet nhập vào kho, /huy hủy.
+  // Chi tiết nghiệp vụ và cập nhật nhiều bảng nằm trong inventory.model.js.
   router.get(
     '/api/phieunhap',
     { capability: 'purchase.view' },
@@ -60,21 +64,29 @@ function register(router) {
 
   /* -------------------------- NHÓM 7: DONHANG ---------------------------- */
   // Tính trước tiền hàng mà chưa tạo đơn (dùng cho giỏ hàng trên giao diện).
+  // API đơn hàng gọi order.model.js: tính giỏ, tạo đơn, xem và đổi trạng thái.
   router.post(
     '/api/donhang/tinh-tien',
     { capability: 'order.manage' },
     ok(async (ctx) => {
-      const { dongHang, tienHang } = await orderService.chuanHoaGioHang(ctx.body?.chiTiet, {
+      const { dongHang, tienHang, tienGiamHoaDon: mucGiamHoaDon } = await orderService.chuanHoaGioHang(ctx.body?.chiTiet, {
         kiemTraTonKho: false,
       });
       const diemSuDung = Number(ctx.body?.diemSuDung ?? 0);
       const tienGiamDiem = diemSuDung > 0 ? loyaltyService.tinhTienGiamTuDiem(diemSuDung) : 0;
+      const tienGiamHoaDon = Math.min(mucGiamHoaDon, Math.max(0, tienHang - tienGiamDiem));
+      const { tienLamTron, tongTien } = orderService.tinhTienLamTron(
+        tienHang,
+        tienHang - tienGiamDiem - tienGiamHoaDon
+      );
       return {
         dongHang,
         tienHang,
         diemSuDung,
         tienGiamDiem,
-        tongTien: Math.max(0, tienHang - tienGiamDiem),
+        tienGiamHoaDon,
+        tienLamTron,
+        tongTien,
       };
     })
   );
@@ -91,7 +103,10 @@ function register(router) {
   router.post(
     '/api/donhang',
     { auth: true },
-    created((ctx) => orderService.createDonHang(ctx.body, ctx.user))
+    created((ctx) => {
+      assertCapability(ctx.user, ctx.user?.vaiTro === 'Khách hàng' ? 'self.order' : 'order.manage');
+      return orderService.createDonHang(ctx.body, ctx.user);
+    })
   );
   router.patch(
     '/api/donhang/:maDH/trang-thai',

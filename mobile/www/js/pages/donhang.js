@@ -5,7 +5,7 @@
 'use strict';
 
 import { api } from '../api.js';
-import { layDanhMuc } from '../store.js';
+import { coQuyen, layDanhMuc } from '../store.js';
 import { ngayGio, phanTram, so, tien, vietTat } from '../format.js';
 import { taoBangMatHang } from '../gio-hang.js';
 import {
@@ -213,13 +213,23 @@ export const manHinh = {
         loai: 'select',
         batBuoc: true,
         tuyChon: {
-          muc: DU_LIEU.khachHang.map((kh) => ({
+          muc: [
+            { giaTri: '__khach_vang_lai__', nhan: 'Khách không có tài khoản' },
+            ...DU_LIEU.khachHang.map((kh) => ({
             giaTri: kh.maKH,
             nhan: `${kh.hoTen} — ${kh.sdt ?? ''} (${so(kh.diemTichLuy)} điểm)`,
-          })),
+            })),
+          ],
           mucRong: '— Chọn khách hàng —',
         },
       });
+
+      const oTenKhach = truong({ ten: 'tenKhachHang', nhan: 'Họ tên khách', batBuoc: true, thuocTinh: { maxlength: 150 } });
+      const oSdtKhach = truong({ ten: 'sdtKhachHang', nhan: 'Số điện thoại (không bắt buộc)', loai: 'tel', thuocTinh: { maxlength: 15 } });
+      const oDiaChi = truong({ ten: 'diaChiGiaoHang', nhan: 'Địa chỉ giao hàng', thuocTinh: { maxlength: 255 } });
+      oTenKhach.hidden = true;
+      oSdtKhach.hidden = true;
+      oDiaChi.hidden = true;
 
       const oHinhThuc = truong({
         ten: 'hinhThuc',
@@ -247,6 +257,17 @@ export const manHinh = {
         thuocTinh: { maxlength: 255 },
       });
 
+      const capNhatTruongKhach = () => {
+        const laKhachVangLai = oKhachHang.querySelector('select').value === '__khach_vang_lai__';
+        oTenKhach.hidden = !laKhachVangLai;
+        oSdtKhach.hidden = !laKhachVangLai;
+        oDiem.hidden = laKhachVangLai;
+        oDiaChi.hidden = !laKhachVangLai || oHinhThuc.querySelector('select').value !== 'Giao hàng';
+        if (laKhachVangLai) oDiem.querySelector('input').value = '0';
+      };
+      oKhachHang.querySelector('select').addEventListener('change', capNhatTruongKhach);
+      oHinhThuc.querySelector('select').addEventListener('change', capNhatTruongKhach);
+
       const bangMatHang = taoBangMatHang({
         danhSachSanPham: DU_LIEU.sanPham,
         hienDonGia: false,
@@ -261,6 +282,7 @@ export const manHinh = {
 
       const bieuMau = el('form', { thuocTinh: { novalidate: true } }, [
         el('div', { lop: 'luoi-hai-cot' }, [oKhachHang, oHinhThuc]),
+        el('div', { lop: 'luoi-hai-cot', thuocTinh: { style: 'margin-top:12px' } }, [oTenKhach, oSdtKhach, oDiaChi]),
         el('div', { lop: 'luoi-hai-cot', thuocTinh: { style: 'margin-top:12px' } }, [oDiem, oGhiChu]),
         el('div', { thuocTinh: { style: 'margin-top:16px' } }, [
           el('p', { lop: 'mo-chu nho-chu', thuocTinh: { style: 'margin-bottom:8px' } }, [
@@ -277,14 +299,14 @@ export const manHinh = {
       });
 
       const nutLuu = nut({
-        nhan: 'Tạo đơn hàng',
+        nhan: 'Tạo đơn cho khách',
         bieuTuong: 'tick',
         chinh: true,
         nghe: () => gui(),
       });
 
       const hop = hopThoai({
-        tieuDe: 'Tạo đơn hàng mới',
+        tieuDe: 'Tạo đơn hàng cho khách',
         moTa: 'Giá bán đã tự động trừ khuyến mãi còn hiệu lực.',
         than: bieuMau,
         nutChan: [
@@ -297,8 +319,13 @@ export const manHinh = {
 
       /** Đọc dữ liệu biểu mẫu thành payload gửi máy chủ. */
       function layDuLieu() {
+        const laKhachVangLai = oKhachHang.querySelector('select').value === '__khach_vang_lai__';
         return {
-          maKH: Number(oKhachHang.querySelector('select').value) || null,
+          maKH: laKhachVangLai ? null : Number(oKhachHang.querySelector('select').value) || null,
+          khachVangLai: laKhachVangLai,
+          tenKhachHang: laKhachVangLai ? oTenKhach.querySelector('input').value.trim() : null,
+          sdtKhachHang: laKhachVangLai ? oSdtKhach.querySelector('input').value.trim() || null : null,
+          diaChiGiaoHang: laKhachVangLai ? oDiaChi.querySelector('input').value.trim() || null : null,
           hinhThuc: oHinhThuc.querySelector('select').value,
           diemSuDung: Number(oDiem.querySelector('input').value) || 0,
           ghiChu: oGhiChu.querySelector('textarea').value.trim() || null,
@@ -327,6 +354,8 @@ export const manHinh = {
           xoaHet(vungTamTinh);
           const dong = [
             ['Tiền hàng', tien(ketQua.tienHang)],
+            ...(Number(ketQua.tienGiamHoaDon) > 0 ? [['Giảm theo giá trị hóa đơn', `− ${tien(ketQua.tienGiamHoaDon)}`]] : []),
+            ...(Number(ketQua.tienLamTron) > 0 ? [['Làm tròn xuống', `− ${tien(ketQua.tienLamTron)}`]] : []),
             [
               `Giảm từ ${so(ketQua.diemSuDung ?? duLieu.diemSuDung)} điểm`,
               `− ${tien(ketQua.tienGiamDiem ?? 0)}`,
@@ -357,8 +386,16 @@ export const manHinh = {
       async function gui() {
         if (!bangMatHang.kiemTra()) return;
         const duLieu = layDuLieu();
-        if (!duLieu.maKH) {
+        if (!duLieu.khachVangLai && !duLieu.maKH) {
           canhBao('Thiếu thông tin', 'Vui lòng chọn khách hàng.');
+          return;
+        }
+        if (duLieu.khachVangLai && !duLieu.tenKhachHang) {
+          canhBao('Thiếu thông tin', 'Vui lòng nhập họ tên khách hàng.');
+          return;
+        }
+        if (duLieu.khachVangLai && duLieu.hinhThuc === 'Giao hàng' && !duLieu.diaChiGiaoHang) {
+          canhBao('Thiếu thông tin', 'Vui lòng nhập địa chỉ giao hàng.');
           return;
         }
         if (duLieu.chiTiet.length === 0) {
@@ -490,6 +527,18 @@ export const manHinh = {
             ? el('div', { lop: 'dong-tong' }, [
                 el('span', { vanBan: `Phiếu ${chiTiet.maCodePhieu || 'giảm giá'}` }),
                 el('span', { lop: 'so', vanBan: `− ${tien(chiTiet.tienGiamPhieu)}` }),
+              ])
+            : null,
+          Number(chiTiet.tienGiamHoaDon) > 0
+            ? el('div', { lop: 'dong-tong' }, [
+                el('span', { vanBan: 'Giảm theo giá trị hóa đơn' }),
+                el('span', { lop: 'so', vanBan: `− ${tien(chiTiet.tienGiamHoaDon)}` }),
+              ])
+            : null,
+          Number(chiTiet.tienLamTron) > 0
+            ? el('div', { lop: 'dong-tong' }, [
+                el('span', { vanBan: 'Làm tròn xuống' }),
+                el('span', { lop: 'so', vanBan: `− ${tien(chiTiet.tienLamTron)}` }),
               ])
             : null,
           el('div', { lop: 'dong-tong tong-cuoi' }, [
@@ -648,6 +697,7 @@ export const manHinh = {
     );
 
     thanhCongCu.append(el('div', { lop: 'day-khoang-cach' }));
+    const coQuyenTaoDon = coQuyen('order.manage');
     thanhCongCu.append(
       nut({
         nhan: 'Làm mới',
@@ -657,12 +707,12 @@ export const manHinh = {
           veBang();
         },
       }),
-      nut({
-        nhan: 'Tạo đơn hàng',
+      coQuyenTaoDon ? nut({
+        nhan: 'Tạo đơn cho khách',
         bieuTuong: 'them',
         chinh: true,
         nghe: () => moTaoDon(),
-      })
+      }) : null
     );
 
     container.append(

@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const reportService = require('../services/report.service');
+const reportService = require('../models/report.service');
 const { ok, badRequest } = require('./helpers');
 
 /** Đăng ký các route báo cáo vào router. */

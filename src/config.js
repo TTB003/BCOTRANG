@@ -95,6 +95,15 @@ const HINH_THUC_DH = ['Tại quán', 'Giao hàng'];
 const POINTS_PER_PRODUCT = 1;
 /** Giá trị quy đổi khi dùng điểm: 1 điểm = 1.000đ (CN8.2). */
 const VND_PER_POINT_REDEEM = 1000;
+/** Mức giảm cố định theo tiền hàng sau khuyến mãi sản phẩm; điều chỉnh theo biên lợi nhuận. */
+const GIAM_HOA_DON_THEO_MUC = [
+  { tu: 5000000, phanTram: 10 },
+  { tu: 4000000, phanTram: 9 },
+  { tu: 3000000, phanTram: 8 },
+  { tu: 2000000, phanTram: 7 },
+  { tu: 1000000, phanTram: 6 },
+  { tu: 200000, phanTram: 5 },
+];
 /** Ngưỡng cảnh báo sắp hết hàng (CN2.7). */
 const NGUONG_SAP_HET = 20;
 /** Số dòng mặc định mỗi trang. */
@@ -121,6 +130,7 @@ module.exports = {
   HINH_THUC_DH,
   POINTS_PER_PRODUCT,
   VND_PER_POINT_REDEEM,
+  GIAM_HOA_DON_THEO_MUC,
   NGUONG_SAP_HET,
   PAGE_SIZE,
   MAX_PAGE_SIZE,

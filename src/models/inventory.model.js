@@ -27,6 +27,8 @@ const COUNT_SQL = `
 
 /** CN6.4 — Tra cứu / xem danh sách phiếu nhập. */
 async function listPhieuNhap(query = {}) {
+  // Tra cứu header phiếu, lọc theo từ khóa/NCC/nhân viên/trạng thái/thời gian;
+  // kết quả được phân trang để không tải toàn bộ phiếu cùng lúc.
   const pagination = parsePagination(query);
   const filter = new FilterBuilder()
     .search(query.q, ['n.tenNCC', 'p.maPNH'])
@@ -50,6 +52,7 @@ async function listPhieuNhap(query = {}) {
 
 /** CN6.4/CN6.5 — Chi tiết phiếu nhập (dữ liệu đủ để in). */
 async function getPhieuNhap(maPNH) {
+  // Đọc header PHIEUNGUONHANG và các mặt hàng CTPNH để trả về một phiếu đầy đủ.
   const header = await db.get(`${SELECT_SQL} WHERE p.maPNH = :maPNH`, { maPNH });
   if (!header) throw notFound(`Không tìm thấy phiếu nhập có mã ${maPNH}.`);
   const chiTiet = await db.all(
@@ -66,6 +69,7 @@ async function getPhieuNhap(maPNH) {
 
 /** Kiểm tra và chuẩn hóa danh sách mặt hàng của phiếu nhập. */
 async function chuanHoaChiTiet(chiTietRaw) {
+  // Kiểm tra mã sản phẩm, số lượng và đơn giá; gộp các dòng trùng sản phẩm.
   const danhSach = asArray(chiTietRaw);
   if (danhSach.length === 0) throw badRequest('Phiếu nhập phải có ít nhất một mặt hàng.');
 
@@ -92,6 +96,7 @@ async function chuanHoaChiTiet(chiTietRaw) {
 
 /** Ghi các dòng chi tiết và tính tổng tiền. */
 async function ghiChiTiet(maPNH, danhSach) {
+  // Ghi mỗi mặt hàng vào CTPNH và tính tổng phiếu từ số lượng x đơn giá nhập.
   let tongTien = 0;
   for (const dong of danhSach) {
     const thanhTien = dong.soLuong * dong.donGia;
@@ -132,6 +137,8 @@ async function capNhatGiaBanSauNhap(danhSach) {
  * @param {{maNV:number}} nguoiLap nhân viên đang đăng nhập
  */
 async function createPhieuNhap(payload, nguoiLap) {
+  // Lập phiếu Chờ duyệt, ghi header + chi tiết + tổng tiền trong transaction.
+  // Bước này chưa cộng tồn; hàng chỉ vào kho sau khi được duyệt.
   const maNCC = requiredInt(payload.maNCC, 'Nhà cung cấp', 1);
   const nhaCungCap = await db.get('SELECT maNCC, trangThai FROM NHACUNGCAP WHERE maNCC = :maNCC', {
     maNCC,
@@ -167,6 +174,8 @@ async function createPhieuNhap(payload, nguoiLap) {
  * Hoàn tác số lượng cũ rồi áp dụng số lượng mới để tồn kho luôn đúng.
  */
 async function updatePhieuNhap(maPNH, payload) {
+  // Phiếu đã hoàn thành: hoàn tác lượng cũ rồi áp dụng lượng mới để tồn kho
+  // trong SANPHAM luôn khớp với nội dung phiếu.
   const current = await getPhieuNhap(maPNH);
   if (current.trangThai === 'Đã hủy') {
     throw badRequest('Phiếu nhập đã hủy thì không thể sửa.');
@@ -193,6 +202,8 @@ async function updatePhieuNhap(maPNH, payload) {
 
 /** Duyệt phiếu nhập đang ở trạng thái 'Chờ duyệt' → cộng tồn kho. */
 async function duyetPhieuNhap(maPNH) {
+  // Chỉ duyệt phiếu Chờ duyệt: cộng hàng vào kho, đổi trạng thái và đặt giá
+  // bán tối thiểu theo giá nhập + 10.000 đồng.
   const current = await getPhieuNhap(maPNH);
   if (current.trangThai !== 'Chờ duyệt') {
     throw badRequest(
@@ -214,6 +225,7 @@ async function duyetPhieuNhap(maPNH) {
  * Nếu phiếu đã nhập kho thì phải trừ lại tồn kho tương ứng.
  */
 async function huyPhieuNhap(maPNH, lyDo) {
+  // Phiếu đã duyệt phải trừ lại số lượng đã nhập trước khi chuyển sang Đã hủy.
   const current = await getPhieuNhap(maPNH);
   if (current.trangThai === 'Đã hủy') throw badRequest('Phiếu nhập này đã được hủy trước đó.');
   const lyDoHuy = optionalText(lyDo, 255) ?? 'Không nêu lý do';

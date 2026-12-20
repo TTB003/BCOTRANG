@@ -152,6 +152,10 @@ CREATE TABLE PHIENDANGNHAP (
 -- -----------------------------------------------------------------------------
 -- 7. SANPHAM - Sản phẩm
 -- -----------------------------------------------------------------------------
+-- Ghi chú học tập: SANPHAM là bảng gốc của danh mục hàng hóa. maSP là khóa
+-- chính; maLoai liên kết tới LOAISANPHAM; gia và soLuong là giá bán hiện tại
+-- và tồn kho. CTPNH và CHITIETDONHANG tham chiếu maSP để lưu lịch sử nhập/bán.
+-- CHECK giúp database chặn giá, tồn kho âm và trạng thái không hợp lệ.
 CREATE TABLE SANPHAM (
   maSP      SERIAL        PRIMARY KEY,
   maLoai    INTEGER       NOT NULL REFERENCES LOAISANPHAM(maLoai),
@@ -194,6 +198,9 @@ CREATE TABLE CTKM (
 -- -----------------------------------------------------------------------------
 -- 10. PHIEUNGUONHANG - Phiếu nhập hàng
 -- -----------------------------------------------------------------------------
+-- Ghi chú học tập: bảng đầu phiếu nhập, mỗi dòng là một lần nhập từ nhà cung
+-- cấp do nhân viên lập. tongTien được tính từ CTPNH; trangThai điều khiển luồng
+-- chờ duyệt/hoàn thành/hủy. Các khóa ngoại ngăn tạo phiếu thiếu NCC hoặc NV.
 CREATE TABLE PHIEUNGUONHANG (
   maPNH     SERIAL        PRIMARY KEY,
   maNCC     INTEGER       NOT NULL REFERENCES NHACUNGCAP(maNCC),
@@ -209,6 +216,9 @@ CREATE TABLE PHIEUNGUONHANG (
 -- -----------------------------------------------------------------------------
 -- 11. CTPNH - Chi tiết phiếu nhập hàng
 -- -----------------------------------------------------------------------------
+-- Ghi chú học tập: bảng nối PHIEUNGUONHANG với SANPHAM. Khóa chính kép
+-- (maPNH, maSP) giữ một dòng cho mỗi sản phẩm trong một phiếu. donGia là giá
+-- nhập tại thời điểm đó; thanhTien = soLuong * donGia.
 CREATE TABLE CTPNH (
   maPNH     INTEGER       NOT NULL REFERENCES PHIEUNGUONHANG(maPNH) ON DELETE CASCADE,
   maSP      INTEGER       NOT NULL REFERENCES SANPHAM(maSP),
@@ -237,7 +247,9 @@ CREATE TABLE LICHSUDIEUCHINHTONKHO (
 -- -----------------------------------------------------------------------------
 CREATE TABLE DONHANG (
   maDH         SERIAL        PRIMARY KEY,
-  maKH         INTEGER       NOT NULL REFERENCES KHACHHANG(maKH),
+  maKH         INTEGER       NULL REFERENCES KHACHHANG(maKH),
+  tenKhachHang VARCHAR(150)  NULL,
+  sdtKhachHang VARCHAR(15)   NULL,
   maNV         INTEGER       NULL REFERENCES NHANVIEN(maNV),
   ngayDat      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   tongTien     NUMERIC(18,2) NOT NULL DEFAULT 0,
@@ -245,6 +257,8 @@ CREATE TABLE DONHANG (
   diemSuDung   INTEGER       NOT NULL DEFAULT 0,
   tienGiamDiem NUMERIC(18,2) NOT NULL DEFAULT 0,
   tienGiamPhieu NUMERIC(18,2) NOT NULL DEFAULT 0,
+  tienGiamHoaDon NUMERIC(18,2) NOT NULL DEFAULT 0,
+  tienLamTron NUMERIC(18,2) NOT NULL DEFAULT 0,
   maPG         INTEGER       NULL,
   hinhThuc     VARCHAR(30)   NOT NULL DEFAULT N'Tại quán',
   phuongThucThanhToan VARCHAR(40) NOT NULL DEFAULT N'Tiền mặt',
@@ -260,6 +274,9 @@ CREATE TABLE DONHANG (
 -- -----------------------------------------------------------------------------
 -- 13. CHITIETDONHANG - Chi tiết đơn hàng
 -- -----------------------------------------------------------------------------
+-- Ghi chú học tập: bảng nối DONHANG với SANPHAM. donGia được lưu tại lúc mua
+-- để hóa đơn lịch sử không đổi khi giá hiện tại thay đổi. Khóa chính kép
+-- (maDH, maSP) giữ một dòng mỗi sản phẩm trong một đơn.
 CREATE TABLE CHITIETDONHANG (
   maDH      INTEGER       NOT NULL REFERENCES DONHANG(maDH) ON DELETE CASCADE,
   maSP      INTEGER       NOT NULL REFERENCES SANPHAM(maSP),

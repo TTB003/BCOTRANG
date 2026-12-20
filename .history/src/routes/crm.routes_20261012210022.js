@@ -3,9 +3,9 @@
  */
 'use strict';
 
-const promotionService = require('../services/promotion.service');
-const feedbackService = require('../services/feedback.service');
-const surveyService = require('../services/survey.service');
+const promotionService = require('../models/promotion.service');
+const feedbackService = require('../models/feedback.service');
+const surveyService = require('../models/survey.service');
 const { ROLES } = require('../config');
 const { forbidden } = require('../core/errors');
 const { ok, created, toId, queryParams } = require('./helpers');

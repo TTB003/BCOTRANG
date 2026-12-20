@@ -11,7 +11,7 @@ const auth = require('./core/auth');
 const { buildRouter } = require('./routes');
 const { AppError } = require('./core/errors');
 const { serveStatic, serveIndex } = require('./core/static');
-const uuDaiSinhNhat = require('./services/uu-dai-sinh-nhat.service');
+const uuDaiSinhNhat = require('./models/uu-dai-sinh-nhat.service');
 
 const GIOI_HAN_BODY = 2 * 1024 * 1024; // 2 MB
 const TEN_COOKIE_PHIEN = 'coffee_crm_token';

@@ -8,29 +8,31 @@
 const db = require('../db');
 const productService = require('./product.model');
 const loyaltyService = require('./loyalty.model');
-const { ROLES, LUONG_DON_HANG, TRANG_THAI_DH, HINH_THUC_DH } = require('../config');
+const { ROLES, LUONG_DON_HANG, TRANG_THAI_DH, HINH_THUC_DH, GIAM_HOA_DON_THEO_MUC } = require('../config');
 const { badRequest, notFound, conflict } = require('../core/errors');
-const { requiredInt, optionalText, oneOf, asArray } = require('../core/validation');
+const { requiredInt, requiredText, optionalText, oneOf, asArray, phone } = require('../core/validation');
 const { nowSql } = require('../core/time');
 const voucherService = require('./voucher.model');
 const internalNotificationService = require('./internal-notification.model');
 const { FilterBuilder, parsePagination, paginate, executePaged, buildOrderBy } = require('../core/query');
 
 const SELECT_SQL = `
-  SELECT d.maDH, d.maKH, kh.hoTen AS tenKhachHang, kh.sdt AS sdtKhachHang,
+  SELECT d.maDH, d.maKH, COALESCE(d.tenKhachHang, kh.hoTen) AS tenKhachHang,
+         COALESCE(d.sdtKhachHang, kh.sdt) AS sdtKhachHang,
          d.maNV, nv.hoTen AS tenNhanVien, d.ngayDat, d.tienHang, d.diemSuDung,
-         d.tienGiamDiem, d.maPG, d.tienGiamPhieu, pg.maCode AS maCodePhieu, pg.tieuDe AS tenPhieuGiamGia,
+         d.tienGiamDiem, d.maPG, d.tienGiamPhieu, d.tienGiamHoaDon, d.tienLamTron,
+         pg.maCode AS maCodePhieu, pg.tieuDe AS tenPhieuGiamGia,
          d.tongTien, d.hinhThuc, d.phuongThucThanhToan,
          d.diaChiGiaoHang, d.ghiChu, d.lyDoHuy, d.trangThai,
          (SELECT COUNT(*) FROM CHITIETDONHANG ct WHERE ct.maDH = d.maDH) AS soMatHang
     FROM DONHANG d
-    JOIN KHACHHANG kh ON kh.maKH = d.maKH
+    LEFT JOIN KHACHHANG kh ON kh.maKH = d.maKH
     LEFT JOIN NHANVIEN nv ON nv.maNV = d.maNV
     LEFT JOIN PHIEUGIAMGIA pg ON pg.maPG = d.maPG`;
 const COUNT_SQL = `
   SELECT COUNT(*) AS total
     FROM DONHANG d
-    JOIN KHACHHANG kh ON kh.maKH = d.maKH`;
+    LEFT JOIN KHACHHANG kh ON kh.maKH = d.maKH`;
 
 const SORT_MAP = {
   maDH: 'd.maDH',
@@ -39,6 +41,24 @@ const SORT_MAP = {
   trangThai: 'd.trangThai',
 };
 
+/** Tính mức giảm theo phần trăm của tiền hàng sau khuyến mãi sản phẩm. */
+function tinhGiamHoaDon(tienHang) {
+  const tong = Number(tienHang);
+  if (tong < 200000) return 0;
+  const tienHangTinhGiam = Math.floor(tong / 1000) * 1000;
+  const muc = GIAM_HOA_DON_THEO_MUC.find((item) => tienHangTinhGiam >= item.tu);
+  return muc ? Math.min(Math.round(tienHangTinhGiam * muc.phanTram / 100), tong) : 0;
+}
+
+/** Làm tròn số tiền phải trả xuống nghìn đồng cho đơn đủ điều kiện. */
+function tinhTienLamTron(tienHang, tienTruocLamTron) {
+  const tongHang = Number(tienHang);
+  const tongTruocLamTron = Math.max(0, Number(tienTruocLamTron));
+  if (tongHang < 200000) return { tienLamTron: 0, tongTien: tongTruocLamTron };
+  const tongTien = Math.floor(tongTruocLamTron / 1000) * 1000;
+  return { tienLamTron: tongTruocLamTron - tongTien, tongTien };
+}
+
 /**
  * CN7.4 — Tra cứu / xem danh sách đơn hàng.
  * Khách hàng chỉ được xem đơn của chính mình.
@@ -46,7 +66,7 @@ const SORT_MAP = {
 async function listDonHang(query = {}, user = null) {
   const pagination = parsePagination(query);
   const filter = new FilterBuilder()
-    .search(query.q, ['kh.hoTen', 'kh.sdt', 'd.maDH'])
+    .search(query.q, ['COALESCE(d.tenKhachHang, kh.hoTen)', 'COALESCE(d.sdtKhachHang, kh.sdt)', 'd.maDH'])
     .equals('d.trangThai', query.trangThai ? optionalText(query.trangThai, 30) : null)
     .equals('d.hinhThuc', query.hinhThuc ? optionalText(query.hinhThuc, 30) : null)
     .equals('d.maKH', query.maKH ? Number(query.maKH) : null);
@@ -119,6 +139,8 @@ async function laySanPhamDeBan(maSP) {
  * @returns {Promise<{dongHang: Array<{maSP:number,soLuong:number,donGia:number,thanhTien:number}>, tienHang:number}>}
  */
 async function chuanHoaGioHang(gioHangRaw, { kiemTraTonKho, laKhachHang = false }) {
+  // Gộp sản phẩm trùng, kiểm tra trạng thái/tồn kho, lấy giá sau khuyến mãi và
+  // tính thành tiền từng dòng cùng tổng tiền hàng.
   const danhSach = asArray(gioHangRaw);
   if (danhSach.length === 0) throw badRequest('Đơn hàng phải có ít nhất một sản phẩm.');
 
@@ -153,7 +175,7 @@ async function chuanHoaGioHang(gioHangRaw, { kiemTraTonKho, laKhachHang = false 
     tienHang += thanhTien;
     dongHang.push({ maSP, soLuong, donGia, thanhTien });
   }
-  return { dongHang, tienHang };
+  return { dongHang, tienHang, tienGiamHoaDon: tinhGiamHoaDon(tienHang) };
 }
 
 /** Lỗi khi khách hàng không ở trạng thái hoạt động. */
@@ -167,6 +189,9 @@ function loiKhachKhongHoatDong(trangThaiKhachHang) {
  * @param {object|null} user người đặt (khách hàng hoặc nhân viên)
  */
 async function createDonHang(payload, user = null) {
+  // Một transaction tạo DONHANG, ghi CHITIETDONHANG và trừ tồn kho. Kiểm tra
+  // khách hàng, điểm và phiếu giảm giá trước khi hoàn tất; lỗi sẽ rollback cả
+  // đơn lẫn thay đổi tồn kho để dữ liệu không bị dở dang.
   const maKHPreflight = user?.vaiTro === ROLES.CUSTOMER
     ? Number(user.maKH)
     : Number(payload.maKH);
@@ -175,16 +200,27 @@ async function createDonHang(payload, user = null) {
   }
   const donHangDaTao = await db.transaction(async () => {
   const laKhachHang = user?.vaiTro === ROLES.CUSTOMER;
-  const maKH = laKhachHang ? Number(user.maKH) : requiredInt(payload.maKH, 'Khách hàng', 1);
+  // Cho phép nhận diện đơn khách vãng lai qua tên nếu client cũ chưa gửi cờ
+  // khachVangLai; đơn có mã khách hàng vẫn luôn đi theo hồ sơ đã chọn.
+  const khachVangLai = !laKhachHang && (
+    payload.khachVangLai === true
+    || payload.maKH === '__khach_vang_lai__'
+    || (!payload.maKH && Boolean(String(payload.tenKhachHang ?? '').trim()))
+  );
+  const maKH = laKhachHang ? Number(user.maKH) : khachVangLai ? null : requiredInt(payload.maKH, 'Khách hàng', 1);
 
-  const khachHang = await db.get(
-    'SELECT maKH, hoTen, diaChi, diemTichLuy, trangThai FROM KHACHHANG WHERE maKH = :maKH',
+  const khachHang = khachVangLai ? null : await db.get(
+    'SELECT maKH, hoTen, sdt, diaChi, diemTichLuy, trangThai FROM KHACHHANG WHERE maKH = :maKH',
     { maKH }
   );
-  if (!khachHang) throw badRequest(`Khách hàng có mã ${maKH} không tồn tại.`);
-  if (khachHang.trangThai !== 'Hoạt động') {
+  if (!khachVangLai && !khachHang) throw badRequest(`Khách hàng có mã ${maKH} không tồn tại.`);
+  if (khachHang && khachHang.trangThai !== 'Hoạt động') {
     throw loiKhachKhongHoatDong(khachHang.trangThai);
   }
+  const tenKhachHang = khachVangLai ? requiredText(payload.tenKhachHang, 'Tên khách hàng', 150) : khachHang.hoTen;
+  const sdtKhachHang = khachVangLai
+    ? (payload.sdtKhachHang ? phone(payload.sdtKhachHang) : null)
+    : khachHang.sdt;
 
   const hinhThuc = oneOf(payload.hinhThuc ?? HINH_THUC_DH[0], HINH_THUC_DH, 'Hình thức');
   const phuongThucThanhToan = oneOf(
@@ -193,18 +229,19 @@ async function createDonHang(payload, user = null) {
     'Phương thức thanh toán'
   );
   const diaChiGiaoHang = optionalText(
-    payload.diaChiGiaoHang ?? (hinhThuc === 'Giao hàng' ? khachHang.diaChi : null),
+    payload.diaChiGiaoHang ?? (hinhThuc === 'Giao hàng' ? khachHang?.diaChi : null),
     255
   );
   if (hinhThuc === 'Giao hàng' && !diaChiGiaoHang) {
     throw badRequest('Vui lòng nhập địa chỉ giao hàng trong đơn hàng hoặc cập nhật hồ sơ khách hàng.');
   }
   const ghiChu = optionalText(payload.ghiChu, 255);
-  const { dongHang, tienHang } = await chuanHoaGioHang(payload.chiTiet, {
+  const { dongHang, tienHang, tienGiamHoaDon: mucGiamHoaDon } = await chuanHoaGioHang(payload.chiTiet, {
     kiemTraTonKho: true,
     laKhachHang: user?.vaiTro === ROLES.CUSTOMER,
   });
-  const diemSuDung = Number(payload.diemSuDung ?? 0);
+  const diemSuDung = khachVangLai ? 0 : Number(payload.diemSuDung ?? 0);
+  if (khachVangLai && payload.maPG) throw badRequest('Khách không có tài khoản không thể dùng phiếu giảm giá cá nhân.');
   const tienGiamDiem = diemSuDung > 0 ? loyaltyService.tinhTienGiamTuDiem(diemSuDung) : 0;
 
   let phieuGiamGia = null;
@@ -242,7 +279,7 @@ async function createDonHang(payload, user = null) {
     tienGiamPhieu = Math.min(tienGiamPhieu, Math.max(0, tienHang - tienGiamDiem));
   }
 
-  if (diemSuDung > Number(khachHang.diemTichLuy)) {
+  if (diemSuDung > Number(khachHang?.diemTichLuy ?? 0)) {
     throw conflict(
       `Khách hàng chỉ có ${khachHang.diemTichLuy} điểm, không đủ để dùng ${diemSuDung} điểm.`
     );
@@ -250,18 +287,24 @@ async function createDonHang(payload, user = null) {
   if (tienGiamDiem > tienHang) {
     throw badRequest('Số tiền giảm từ điểm vượt quá giá trị đơn hàng.');
   }
-  const tongTien = tienHang - tienGiamDiem - tienGiamPhieu;
+  const tienGiamHoaDon = Math.min(mucGiamHoaDon, Math.max(0, tienHang - tienGiamDiem - tienGiamPhieu));
+  const { tienLamTron, tongTien } = tinhTienLamTron(
+    tienHang,
+    tienHang - tienGiamDiem - tienGiamPhieu - tienGiamHoaDon
+  );
   const maNV = laKhachHang ? null : payload.maNV ? Number(payload.maNV) : (user?.maNV ?? null);
 
     const result = await db.run(
-      `INSERT INTO DONHANG (maKH, maNV, ngayDat, tongTien, tienHang, diemSuDung,
-                            tienGiamDiem, maPG, tienGiamPhieu, hinhThuc, phuongThucThanhToan, diaChiGiaoHang,
+      `INSERT INTO DONHANG (maKH, tenKhachHang, sdtKhachHang, maNV, ngayDat, tongTien, tienHang, diemSuDung,
+                            tienGiamDiem, maPG, tienGiamPhieu, tienGiamHoaDon, tienLamTron, hinhThuc, phuongThucThanhToan, diaChiGiaoHang,
                             ghiChu, trangThai)
-       VALUES (:maKH, :maNV, :ngayDat, :tongTien, :tienHang, :diemSuDung,
-               :tienGiamDiem, :maPG, :tienGiamPhieu, :hinhThuc, :phuongThucThanhToan, :diaChiGiaoHang,
+       VALUES (:maKH, :tenKhachHang, :sdtKhachHang, :maNV, :ngayDat, :tongTien, :tienHang, :diemSuDung,
+               :tienGiamDiem, :maPG, :tienGiamPhieu, :tienGiamHoaDon, :tienLamTron, :hinhThuc, :phuongThucThanhToan, :diaChiGiaoHang,
                :ghiChu, N'Chờ xử lý')`,
       {
         maKH,
+        tenKhachHang,
+        sdtKhachHang,
         maNV,
         ngayDat: nowSql(),
         tongTien,
@@ -270,6 +313,8 @@ async function createDonHang(payload, user = null) {
         tienGiamDiem,
         maPG: phieuGiamGia?.maPG ?? null,
         tienGiamPhieu,
+        tienGiamHoaDon,
+        tienLamTron,
         hinhThuc,
         phuongThucThanhToan,
         diaChiGiaoHang,
@@ -322,6 +367,8 @@ async function createDonHang(payload, user = null) {
  * Chỉ cho phép chuyển theo đúng luồng; khi 'Hoàn thành' thì tự động cộng điểm.
  */
 async function capNhatTrangThai(maDH, trangThaiMoi, user = null) {
+  // Chỉ cho chuyển theo LUONG_DON_HANG. Khi sang Hoàn thành, hệ thống mới cộng
+  // điểm; cập nhật trạng thái và điểm nằm trong cùng transaction.
   return db.transaction(async () => {
   const current = await getDonHang(maDH);
   const maNVXuLy = await layMaNhanVienDangXuLy(user);
@@ -356,7 +403,7 @@ async function capNhatTrangThai(maDH, trangThaiMoi, user = null) {
       throw conflict('Trạng thái đơn hàng vừa thay đổi. Hãy tải lại đơn rồi thử lại.');
     }
     let ketQuaDiem = null;
-    if (trangThai === 'Hoàn thành') {
+    if (trangThai === 'Hoàn thành' && current.maKH) {
       ketQuaDiem = await loyaltyService.congDiemChoDonHang(maDH);
     }
     return { ...(await getDonHang(maDH)), ketQuaDiem };
@@ -389,7 +436,7 @@ async function huyDonHang(maDH, lyDo, user = null) {
     for (const dong of current.chiTiet) {
       await productService.dieuChinhTonKho(dong.maSP, dong.soLuong);
     }
-    const ketQuaDiem = await loyaltyService.hoanDiemKhiHuyDon(maDH);
+    const ketQuaDiem = current.maKH ? await loyaltyService.hoanDiemKhiHuyDon(maDH) : null;
     if (current.maPG) {
       const phieuDaDung = await db.get('SELECT maCTPG FROM PHIEUGIAMGIA WHERE maPG = :maPG', { maPG: current.maPG });
       await db.run(
@@ -467,5 +514,6 @@ module.exports = {
   huyDonHang,
   listDonHangCuaKhach,
   chuanHoaGioHang,
+  tinhTienLamTron,
   thongKeDonHang,
 };

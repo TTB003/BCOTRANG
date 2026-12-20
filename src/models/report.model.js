@@ -405,7 +405,48 @@ async function thongKeSanPhamBanChay(query = {}) {
     params
   );
 
-  return { top, items, theoLoai };
+  // Thêm phân tích theo tháng/quý/năm cho năm được chọn, độc lập bộ lọc biểu đồ.
+  let phanTichNam = null;
+  const nam = Number(query.nam);
+  if (Number.isInteger(nam) && nam >= 1900 && nam <= 2200) {
+    const thangRows = await db.all(
+      `SELECT sp.maSP, sp.tenSP, l.tenLoai,
+              CAST(EXTRACT(MONTH FROM d.ngayDat) AS INTEGER) AS thang,
+              SUM(ct.soLuong) AS soLuong
+         FROM CHITIETDONHANG ct
+         JOIN DONHANG d ON d.maDH = ct.maDH AND d.trangThai = N'Hoàn thành'
+         JOIN SANPHAM sp ON sp.maSP = ct.maSP
+         JOIN LOAISANPHAM l ON l.maLoai = sp.maLoai
+        WHERE date(d.ngayDat) >= date(:namBatDau) AND date(d.ngayDat) < date(:namKetThuc)
+        GROUP BY sp.maSP, sp.tenSP, l.tenLoai, EXTRACT(MONTH FROM d.ngayDat)
+        ORDER BY sp.maSP, thang`,
+      { namBatDau: `${nam}-01-01`, namKetThuc: `${nam + 1}-01-01` }
+    );
+    const theoSanPham = new Map();
+    for (const row of thangRows) {
+      const maSP = Number(row.maSP);
+      if (!theoSanPham.has(maSP)) theoSanPham.set(maSP, {
+        maSP, tenSP: row.tenSP, tenLoai: row.tenLoai,
+        theoThang: Array(12).fill(0), theoQuy: [0, 0, 0, 0], tongSoLuong: 0,
+      });
+      const muc = theoSanPham.get(maSP);
+      const thang = Number(row.thang);
+      const soLuong = Number(row.soLuong ?? 0);
+      if (thang >= 1 && thang <= 12) {
+        muc.theoThang[thang - 1] = soLuong;
+        muc.theoQuy[Math.floor((thang - 1) / 3)] += soLuong;
+        muc.tongSoLuong += soLuong;
+      }
+    }
+    phanTichNam = {
+      nam,
+      items: [...theoSanPham.values()]
+        .sort((a, b) => b.tongSoLuong - a.tongSoLuong || a.tenSP.localeCompare(b.tenSP, 'vi'))
+        .slice(0, top),
+    };
+  }
+
+  return { top, items, theoLoai, phanTichNam };
 }
 
 /** CN12.3 — Thống kê nhập hàng và chi phí. */

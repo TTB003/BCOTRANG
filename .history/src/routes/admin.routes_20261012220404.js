@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const systemService = require('../services/system.service');
+const systemService = require('../models/system.service');
 const { ok, created, toId, queryParams } = require('./helpers');
 
 /** Đăng ký các route quản trị vào router. */

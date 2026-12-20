@@ -187,13 +187,17 @@ CREATE TABLE CTPNH (
 DROP TABLE IF EXISTS DONHANG;
 CREATE TABLE DONHANG (
   maDH        INT           PRIMARY KEY AUTOINCREMENT,
-  maKH        INT           NOT NULL,
+  maKH        INT           NULL,
+  tenKhachHang NVARCHAR(150) NULL,
+  sdtKhachHang NVARCHAR(15)  NULL,
   maNV        INT           NULL,       -- nhân viên lập đơn (NULL nếu khách tự đặt online)
   ngayDat     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   tongTien    DECIMAL(18,2) NOT NULL DEFAULT 0,  -- tổng sau khi trừ điểm
   tienHang    DECIMAL(18,2) NOT NULL DEFAULT 0,  -- tổng tiền hàng trước giảm giá
   diemSuDung  INT           NOT NULL DEFAULT 0,
   tienGiamDiem DECIMAL(18,2) NOT NULL DEFAULT 0,
+  tienGiamHoaDon DECIMAL(18,2) NOT NULL DEFAULT 0,
+  tienLamTron DECIMAL(18,2) NOT NULL DEFAULT 0,
   hinhThuc    NVARCHAR(30)  NOT NULL DEFAULT N'Tại quán', -- Tại quán | Giao hàng
   ghiChu      NVARCHAR(255) NULL,
   lyDoHuy     NVARCHAR(255) NULL,

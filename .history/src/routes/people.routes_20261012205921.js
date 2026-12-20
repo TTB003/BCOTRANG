@@ -3,10 +3,10 @@
  */
 'use strict';
 
-const employeeService = require('../services/employee.service');
-const customerService = require('../services/customer.service');
-const loyaltyService = require('../services/loyalty.service');
-const orderService = require('../services/order.service');
+const employeeService = require('../models/employee.service');
+const customerService = require('../models/customer.service');
+const loyaltyService = require('../models/loyalty.service');
+const orderService = require('../models/order.service');
 const authCore = require('../core/auth');
 const { ROLES } = require('../config');
 const { forbidden } = require('../core/errors');

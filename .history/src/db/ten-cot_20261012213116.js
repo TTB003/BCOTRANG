@@ -15,7 +15,7 @@ const path = require('node:path');
 const { config } = require('../config');
 
 /** Thư mục chứa mã nguồn cần quét để tìm bí danh. */
-const THU_MUC_QUET = ['src/db', 'src/services', 'src/core', 'src/routes'];
+const THU_MUC_QUET = ['src/db', 'src/models', 'src/core', 'src/routes'];
 
 /** Đọc schema.sql và trích ra tên cột của từng bảng. */
 function docCotTuSchema() {

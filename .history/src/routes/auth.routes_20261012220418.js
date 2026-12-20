@@ -4,8 +4,8 @@
 'use strict';
 
 const auth = require('../core/auth');
-const customerService = require('../services/customer.service');
-const systemService = require('../services/system.service');
+const customerService = require('../models/customer.service');
+const systemService = require('../models/system.service');
 const { ok, created } = require('./helpers');
 
 /** Đăng ký các route xác thực vào router. */
@@ -37,7 +37,7 @@ function register(router) {
   );
 
   // Danh mục trạng thái dùng cho các form (giúp giao diện không hard-code)
-  router.get('/api/danh-muc', {}, ok(() => require('../services/danh-muc')));
+  router.get('/api/danh-muc', {}, ok(() => require('../models/danh-muc')));
 }
 
 module.exports = { register };

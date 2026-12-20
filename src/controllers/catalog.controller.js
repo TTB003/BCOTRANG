@@ -10,6 +10,8 @@ const { ok, created, toId, queryParams } = require('./helpers');
 
 /** Đăng ký các route danh mục sản phẩm vào router. */
 function register(router) {
+  // Controller nhận HTTP, kiểm tra quyền và chuyển request sang model.
+  // Truy vấn SQL cùng quy tắc nghiệp vụ sản phẩm nằm trong product.model.js.
   /* ------------------------- NHÓM 1: LOAISANPHAM ------------------------- */
   router.get(
     '/api/loaisanpham',
@@ -39,6 +41,8 @@ function register(router) {
 
   /* --------------------------- NHÓM 2: SANPHAM --------------------------- */
   // Đặt trước '/:maSP' để không bị khớp nhầm thành mã sản phẩm.
+  // GET đọc, POST tạo, PUT cập nhật, DELETE xóa nếu nghiệp vụ cho phép.
+  // toId kiểm tra mã trên URL; helpers tạo response theo định dạng API chung.
   router.get(
     '/api/sanpham/canh-bao-ton',
     { capability: 'report.inventory' },

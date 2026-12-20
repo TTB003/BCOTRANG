@@ -777,7 +777,7 @@ export function bieuDoNgang(cacDong, { dinhDang = (v) => String(v) } = {}) {
 }
 
 /** Biểu đồ cột dọc từ danh sách [{ nhan, giaTri }]. */
-export function bieuDoCot(cacDong, { dinhDang = (v) => String(v) } = {}) {
+export function bieuDoCot(cacDong, { dinhDang = (v) => String(v), cuonDenCuoi = false } = {}) {
   const lonNhat = Math.max(1, ...cacDong.map((dong) => Number(dong.giaTri) || 0));
   const hop = el('div', { lop: 'bieu-do-cot-doc' });
   for (const dong of cacDong) {
@@ -794,6 +794,7 @@ export function bieuDoCot(cacDong, { dinhDang = (v) => String(v) } = {}) {
       ])
     );
   }
+  if (cuonDenCuoi) requestAnimationFrame(() => { hop.scrollLeft = hop.scrollWidth; });
   return hop;
 }
 

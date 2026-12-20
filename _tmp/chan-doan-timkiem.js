@@ -38,7 +38,7 @@ async function main() {
 
   console.log('\n--- Gọi trực tiếp service ---');
   try {
-    const categoryService = require('../src/services/category.service');
+    const categoryService = require('../src/models/category.service');
     const ketQua = await categoryService.listLoaiSanPham({ q: 'ca phe' });
     console.log('OK, số dòng:', ketQua.items.length, '| tổng:', ketQua.pagination.total);
   } catch (error) {

@@ -3,9 +3,9 @@
  */
 'use strict';
 
-const inventoryService = require('../services/inventory.service');
-const orderService = require('../services/order.service');
-const loyaltyService = require('../services/loyalty.service');
+const inventoryService = require('../models/inventory.service');
+const orderService = require('../models/order.service');
+const loyaltyService = require('../models/loyalty.service');
 const { ok, created, toId, queryParams } = require('./helpers');
 
 /** Đăng ký các route bán hàng vào router. */

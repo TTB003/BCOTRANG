@@ -658,6 +658,7 @@ textarea {
 .so-luong-gio-hang { display: flex; align-items: center; gap: 5px; }
 .so-luong-gio-hang .nut { width: 30px; min-width: 30px; height: 30px; padding: 0; justify-content: center; }
 .so-luong-gio-hang .nut:disabled { opacity: .45; cursor: not-allowed; }
+.so-luong-gio-hang .o-so-luong-gio-hang { width: 64px; min-width: 52px; height: 32px; padding: 4px 6px; text-align: center; }
 .so-luong-hien-tai { width: 24px; text-align: center; }
 .nut-xoa-gio { color: var(--chili); }
 @media (max-width: 1080px) {
@@ -1841,6 +1842,8 @@ textarea {
 }
 .bao-cao-so-lieu .the-so-lieu { min-width: 0; padding: 16px 18px; }
 .bao-cao-khu-vuc { display: grid; gap: 14px; min-width: 0; padding: 14px 18px 18px; }
+.bao-cao-khu-vuc > .the { min-width:0; max-width:100%; box-sizing:border-box; overflow:hidden; }
+.bao-cao-khu-vuc > .the > .the-than { min-width:0; max-width:100%; overflow:hidden; }
 .bao-cao-luoi > .the .the-dau { padding: 15px 18px; }
 .bao-cao-luoi > .the > .the-than:not(.day) { padding: 15px 18px; }
 .bao-cao-khu-vuc .bieu-do-bang { padding: 6px 12px 12px; }
@@ -1891,10 +1894,16 @@ textarea {
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   height: 200px;
   padding: 12px 4px 0;
   border-bottom: 1px solid var(--line-2);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cot-doc {

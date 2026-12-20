@@ -5,9 +5,9 @@
 
 const db = require('../src/db');
 const migrations = require('../src/db/migrations');
-const voucherService = require('../src/services/voucher.service');
-const thongbaoService = require('../src/services/thongbao.service');
-const uuDaiService = require('../src/services/uu-dai-sinh-nhat.service');
+const voucherService = require('../src/models/voucher.service');
+const thongbaoService = require('../src/models/thongbao.service');
+const uuDaiService = require('../src/models/uu-dai-sinh-nhat.service');
 const { toSqlDate } = require('../src/core/time');
 
 const MA_KH = 2;

@@ -98,6 +98,8 @@ function decorate(row, user = null) {
 
 /** CN2.4 — Tìm kiếm, lọc, sắp xếp, phân trang sản phẩm. */
 async function listSanPham(query = {}, user = null) {
+  // Danh sách có tìm kiếm/lọc/sắp xếp/phân trang. SELECT_SQL ghép thông tin
+  // loại, khuyến mãi và giá nhập gần nhất vào từng kết quả.
   const pagination = parsePagination(query);
   const filter = new FilterBuilder()
     .search(query.q, ['sp.tenSP', 'sp.moTa', 'l.tenLoai'])
@@ -178,6 +180,7 @@ async function assertLoaiTonTai(maLoai) {
 
 /** CN2.1 — Thêm sản phẩm. */
 async function createSanPham(payload) {
+  // Tạo sản phẩm sau khi kiểm tra đầu vào; database còn có CHECK làm lớp bảo vệ.
   const maLoai = requiredInt(payload.maLoai, 'Loại sản phẩm', 1);
   await assertLoaiTonTai(maLoai);
   const tenSP = requiredText(payload.tenSP, 'Tên sản phẩm', 150);
@@ -200,6 +203,8 @@ async function createSanPham(payload) {
 
 /** CN2.2 — Sửa thông tin sản phẩm. */
 async function updateSanPham(maSP, payload, nguoiDung = null) {
+  // Kiểm tra dữ liệu cũ/mới, gồm quy tắc tồn kho, giá bán tối thiểu và lý do
+  // bắt buộc khi giảm số lượng.
   const current = await getSanPham(maSP);
   const maLoai = requiredInt(payload.maLoai ?? current.maLoai, 'Loại sản phẩm', 1);
   await assertLoaiTonTai(maLoai);
@@ -283,6 +288,7 @@ async function demRangBuocSanPham(maSP) {
  * Nếu đã phát sinh giao dịch thì chỉ chuyển sang 'Ngừng bán' để giữ lịch sử.
  */
 async function deleteSanPham(maSP) {
+  // Bảo vệ lịch sử: sản phẩm đã có giao dịch nhập/bán thì không xóa được.
   const current = await getSanPham(maSP);
   const rangBuoc = await demRangBuocSanPham(current.maSP);
   const daPhatSinh = rangBuoc.trongDonHang > 0 || rangBuoc.trongPhieuNhap > 0;
@@ -307,6 +313,8 @@ async function deleteSanPham(maSP) {
  * nghiệp vụ gốc). delta âm là trừ kho, dương là nhập kho.
  */
 async function dieuChinhTonKho(maSP, delta) {
+  // delta dương là cộng kho, âm là trừ kho. Các model gọi hàm này bên trong
+  // transaction để lỗi giữa chừng không làm lệch tồn.
   const thayDoi = Number(delta);
   const capNhat = await db.run(
     `UPDATE SANPHAM

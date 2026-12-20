@@ -3,9 +3,9 @@
  */
 'use strict';
 
-const categoryService = require('../services/category.service');
-const productService = require('../services/product.service');
-const supplierService = require('../services/supplier.service');
+const categoryService = require('../models/category.service');
+const productService = require('../models/product.service');
+const supplierService = require('../models/supplier.service');
 const { ok, created, toId, queryParams } = require('./helpers');
 
 /** Đăng ký các route danh mục sản phẩm vào router. */

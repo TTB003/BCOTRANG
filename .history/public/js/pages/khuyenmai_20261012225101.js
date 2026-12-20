@@ -24,7 +24,7 @@ import { taoTrangCrud, cotSo, cotTrangThai } from '../trang-crud.js';
 
 /**
  * Trạng thái khuyến mãi — phải khớp hằng số TRANG_THAI_KM
- * trong src/services/promotion.service.js phía máy chủ.
+ * trong src/models/promotion.model.js phía máy chủ.
  */
 const TRANG_THAI_KHUYEN_MAI = ['Đang diễn ra', 'Đã kết thúc', 'Tạm dừng'];
 

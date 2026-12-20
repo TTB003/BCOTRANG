@@ -373,7 +373,7 @@ export const manHinh = {
               chiTiet.length
                 ? the({
                     tieuDe: `Doanh thu ${kieu.giaTri === 'ngay' ? 'theo ngày' : kieu.giaTri === 'thang' ? 'theo tháng' : kieu.giaTri === 'quy' ? 'theo quý' : 'theo năm'}`,
-                    than: bieuDoCot(
+                    than: el('div', {}, [bieuDoCot(
                       chiTiet
                         .slice()
                         .reverse()
@@ -381,8 +381,8 @@ export const manHinh = {
                           nhan: String(muc.mocThoiGian),
                           giaTri: Number(muc.doanhThu) || 0,
                         })),
-                      { dinhDang: (v) => tienRutGon(v) }
-                    ),
+                      { dinhDang: (v) => tienRutGon(v), cuonDenCuoi: kieu.giaTri === 'ngay' }
+                    )]),
                   })
                 : oTrong({
                     tieuDe: 'Chưa có doanh thu trong khoảng đã chọn',
@@ -442,7 +442,7 @@ export const manHinh = {
     function tabSanPham() {
       const vung = el('div', {});
       let top = 10;
-      const boLoc = taoBoLocKyTong(taiLai);
+      const boLoc = taoBoLocKyTong(taiLai, { coTong: false });
       const oTop = el('select', {
         nghe: {
           change: (suKien) => {
@@ -508,6 +508,25 @@ export const manHinh = {
                   }),
                 ])
           );
+          if (du.phanTichNam?.items?.length) {
+            const cotTheoKy = [
+              { tieuDe: 'Sản phẩm', truong: 'tenSP', lop: 'manh' },
+              { tieuDe: `Năm ${du.phanTichNam.nam}`, lop: 'so', lay: (sp) => so(sp.tongSoLuong) },
+            ];
+            for (let quy = 0; quy < 4; quy += 1) {
+              cotTheoKy.push({ tieuDe: `Q${quy + 1}`, lop: 'so manh', lay: (sp) => so(sp.theoQuy[quy]) });
+              for (let i = 0; i < 3; i += 1) {
+                const thang = quy * 3 + i;
+                cotTheoKy.push({ tieuDe: `T${thang + 1}`, lop: 'so', lay: (sp) => so(sp.theoThang[thang]) });
+              }
+            }
+            vung.append(the({
+              tieuDe: `Sản phẩm bán theo tháng, quý và năm ${du.phanTichNam.nam}`,
+              ghiChu: 'Bảng luôn tổng hợp cả năm đã chọn; biểu đồ phía trên theo bộ lọc quý hoặc tháng.',
+              than: bang({ cot: cotTheoKy, duLieu: du.phanTichNam.items }),
+              lopThan: 'the-than day',
+            }));
+          }
         } catch (loi) {
           vung.append(el('p', { lop: 'mo-chu', vanBan: `Không tải được báo cáo: ${loi.message}` }));
         }

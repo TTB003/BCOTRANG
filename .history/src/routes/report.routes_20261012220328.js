@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const reportService = require('../services/report.service');
+const reportService = require('../models/report.service');
 const { badRequest } = require('../core/errors');
 const { ok } = require('./helpers');
 
