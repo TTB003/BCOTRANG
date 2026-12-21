@@ -1,4 +1,4 @@
-COFFEE CRM - HUONG DAN CAI DAT VA SU DUNG
+COFFEE - HUONG DAN CAI DAT VA SU DUNG
 ========================================
 
 1. GIOI THIEU
